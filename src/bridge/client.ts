@@ -41,6 +41,7 @@ export async function resolveViaBridge(
 
       const source: StreamSource = { url: parsedUrl.toString() };
       if (typeof stream.quality === "string") source.quality = stream.quality;
+      if (typeof stream.label === "string") source.label = stream.label;
 
       if (stream.headers !== undefined) {
         if (!isRecord(stream.headers)) {

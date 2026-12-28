@@ -1,7 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DEFAULT_BRIDGE_URL, setBridgeUrl } from "../modules/init";
+import type { ResolutionMode } from "../resolvers/resolveStream";
 
 const BRIDGE_URL_STORAGE_KEY = "yaga.bridgeUrl";
+const RESOLUTION_MODE_STORAGE_KEY = "yaga.resolutionMode";
+export const DEFAULT_RESOLUTION_MODE: ResolutionMode = "direct-first";
+
+const resolutionModes = new Set<ResolutionMode>([
+  "direct-first",
+  "direct-only",
+  "bridge-only",
+]);
 
 function normalizeBridgeUrl(value: string): string {
   let url: URL;
@@ -34,4 +43,19 @@ export async function saveBridgeUrl(value: string): Promise<string> {
   await AsyncStorage.setItem(BRIDGE_URL_STORAGE_KEY, bridgeUrl);
   setBridgeUrl(bridgeUrl);
   return bridgeUrl;
+}
+
+export async function loadResolutionMode(): Promise<ResolutionMode> {
+  const saved = await AsyncStorage.getItem(RESOLUTION_MODE_STORAGE_KEY);
+  if (saved && resolutionModes.has(saved as ResolutionMode)) {
+    return saved as ResolutionMode;
+  }
+  return DEFAULT_RESOLUTION_MODE;
+}
+
+export async function saveResolutionMode(mode: ResolutionMode): Promise<void> {
+  if (!resolutionModes.has(mode)) {
+    throw new Error("Choose a supported resolution mode");
+  }
+  await AsyncStorage.setItem(RESOLUTION_MODE_STORAGE_KEY, mode);
 }

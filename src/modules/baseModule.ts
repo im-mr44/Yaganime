@@ -4,6 +4,7 @@ export type ModuleCategory = "Anime" | "Movies & TV" | "Drama" | "Cartoons";
 export interface StreamSource {
   url: string;
   quality?: string;
+  label?: string;
   headers?: Record<string, string>;
 }
 

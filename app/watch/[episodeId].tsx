@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { loadResolutionMode } from "../../src/bridge/settings";
 import type { StreamSource } from "../../src/modules/baseModule";
 import { OledCard } from "../../src/components/OledCard";
 import { ScreenHeader } from "../../src/components/ScreenHeader";
 import { mockCatalog } from "../../src/catalog/mockCatalog";
-import { moduleRegistry, MOCK_MODULE_ID } from "../../src/modules/init";
+import { getBridgeUrl, moduleRegistry, MOCK_MODULE_ID } from "../../src/modules/init";
+import type { ResolutionMode } from "../../src/resolvers/resolveStream";
+import { resolveStream } from "../../src/resolvers/resolveStream";
 import { colors } from "../../src/theme/tokens";
 
 export default function WatchScreen() {
@@ -22,30 +25,31 @@ export default function WatchScreen() {
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const [resolutionMode, setResolutionMode] = useState<ResolutionMode | null>(null);
   const player = useVideoPlayer(null, (videoPlayer) => {
     videoPlayer.loop = false;
   });
 
   const selectedStream = streams[selectedIndex];
   const resolve = useCallback(async () => {
+    if (!resolutionMode) return;
     if (!episode) {
       setResolveError("Episode not found in the mock catalog.");
       return;
     }
-    if (!scraperModule?.enabled) {
-      setResolveError("This Bridge module is disabled in Settings.");
-      return;
-    }
-
     setLoading(true);
     setResolveError(null);
     setPlaybackError(null);
     setStreams([]);
     setSelectedIndex(0);
     try {
-      const result = await scraperModule.resolveStreams(episode.targetUrl);
+      const result = await resolveStream(episode.targetUrl, {
+        mode: resolutionMode,
+        bridgeUrl: getBridgeUrl(),
+        bridgeEnabled: scraperModule?.enabled ?? false,
+      });
       if (!result.length) {
-        setResolveError("The Bridge returned no streams.");
+        setResolveError("The selected resolution mode returned no streams.");
       } else {
         setStreams(result);
       }
@@ -54,7 +58,15 @@ export default function WatchScreen() {
     } finally {
       setLoading(false);
     }
-  }, [episode, scraperModule, retry]);
+  }, [episode, resolutionMode, scraperModule, retry]);
+
+  useEffect(() => {
+    loadResolutionMode()
+      .then(setResolutionMode)
+      .catch((error: unknown) => {
+        setResolveError(error instanceof Error ? error.message : "Could not load resolution mode.");
+      });
+  }, []);
 
   useEffect(() => {
     void resolve();
@@ -80,7 +92,10 @@ export default function WatchScreen() {
   }, [player]);
 
   const streamLabels = useMemo(
-    () => streams.map((stream, index) => stream.quality ?? `Source ${index + 1}`),
+    () =>
+      streams.map(
+        (stream, index) => stream.quality ?? stream.label ?? `Source ${index + 1}`
+      ),
     [streams]
   );
 
