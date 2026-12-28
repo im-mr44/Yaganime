@@ -2,25 +2,50 @@ import { getBridgeUrl } from "../modules/init";
 import type { StreamSource } from "../modules/baseModule";
 import { resolveViaBridge } from "../bridge/client";
 import { resolveDirect, type DirectResolverOptions } from "./directResolver";
+import type { PlaybackRequest, PlaybackResolutionMode } from "../types/media";
 
-export type ResolutionMode = "direct-first" | "direct-only" | "bridge-only";
+export type ResolutionMode = PlaybackResolutionMode;
 
-interface ResolveStreamOptions {
+export interface ResolveStreamOptions {
   mode: ResolutionMode;
   bridgeUrl?: string;
   bridgeEnabled?: boolean;
   directResolverOptions?: DirectResolverOptions;
 }
 
-export async function resolveStream(
+interface InternalResolveStreamOptions {
+  mode?: ResolutionMode;
+  bridgeUrl?: string;
+  bridgeEnabled?: boolean;
+  directResolverOptions?: DirectResolverOptions;
+}
+
+export function resolveStream(
+  request: PlaybackRequest,
+  options?: Omit<ResolveStreamOptions, "mode" | "bridgeUrl">
+): Promise<StreamSource[]>;
+export function resolveStream(
   targetUrl: string,
-  {
-    mode,
-    bridgeUrl = getBridgeUrl(),
-    bridgeEnabled = true,
-    directResolverOptions,
-  }: ResolveStreamOptions
+  options: ResolveStreamOptions
+): Promise<StreamSource[]>;
+export async function resolveStream(
+  targetOrRequest: string | PlaybackRequest,
+  options?: InternalResolveStreamOptions
 ): Promise<StreamSource[]> {
+  const isPlaybackRequest = typeof targetOrRequest !== "string";
+  const targetUrl = isPlaybackRequest ? targetOrRequest.targetUrl : targetOrRequest;
+  const mode = isPlaybackRequest
+    ? targetOrRequest.resolutionMode
+    : options?.mode;
+  if (!mode) throw new Error("A stream resolution mode is required");
+
+  const bridgeUrl =
+    (isPlaybackRequest ? targetOrRequest.bridgeUrl : undefined) ??
+    options?.bridgeUrl ??
+    getBridgeUrl();
+  const bridgeEnabled = options?.bridgeEnabled ?? true;
+  const directResolverOptions = options?.directResolverOptions;
+
   if (mode === "bridge-only") {
     if (!bridgeEnabled) {
       throw new Error("The Bridge module is disabled in Settings.");

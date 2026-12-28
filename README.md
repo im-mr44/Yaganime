@@ -41,7 +41,16 @@ The app persists the Bridge URL in device storage. Its only registered module is
 - `src/bridge/` — Bridge client and persisted local Bridge URL.
 - `src/modules/` — module types, registry and placeholder module registration.
 - `src/catalog/` — clearly marked demo-only catalog.
+- `src/services/` and `src/state/` — typed catalog adapters and persisted library state.
+- `src/types/media.ts` — shared catalog, module, search and playback contracts.
 - `bridge-server/` — loopback-only JSON resolver endpoint.
+
+Run the app contract checks from the repository root with:
+
+```bash
+cd bridge-server
+node --import tsx --test ../tests/contracts.test.mjs
+```
 
 ## Legacy Android files
 

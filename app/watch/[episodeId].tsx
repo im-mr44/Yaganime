@@ -1,77 +1,65 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { loadResolutionMode } from "../../src/bridge/settings";
 import type { StreamSource } from "../../src/modules/baseModule";
+import type { CatalogDetails } from "../../src/services/catalogService";
+import { catalogService } from "../../src/services/catalogService";
+import { libraryStore } from "../../src/state/libraryStore";
 import { OledCard } from "../../src/components/OledCard";
 import { ScreenHeader } from "../../src/components/ScreenHeader";
-import { mockCatalog } from "../../src/catalog/mockCatalog";
-import { getBridgeUrl, moduleRegistry, MOCK_MODULE_ID } from "../../src/modules/init";
-import type { ResolutionMode } from "../../src/resolvers/resolveStream";
-import { resolveStream } from "../../src/resolvers/resolveStream";
 import { colors } from "../../src/theme/tokens";
 
 export default function WatchScreen() {
-  const { episodeId, moduleId } = useLocalSearchParams<{
-    episodeId: string;
-    moduleId?: string;
-  }>();
-  const episode = mockCatalog.flatMap((title) => title.episodes).find((item) => item.id === episodeId);
-  const scraperModule = moduleRegistry.get(moduleId ?? MOCK_MODULE_ID);
+  const { episodeId } = useLocalSearchParams<{ episodeId: string }>();
+  const [item, setItem] = useState<CatalogDetails | null>(null);
   const [streams, setStreams] = useState<StreamSource[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  const [resolutionMode, setResolutionMode] = useState<ResolutionMode | null>(null);
+  const lastProgressSavedAt = useRef(0);
   const player = useVideoPlayer(null, (videoPlayer) => {
     videoPlayer.loop = false;
+    videoPlayer.timeUpdateEventInterval = 10;
   });
 
-  const selectedStream = streams[selectedIndex];
-  const resolve = useCallback(async () => {
-    if (!resolutionMode) return;
-    if (!episode) {
-      setResolveError("Episode not found in the mock catalog.");
-      return;
-    }
+  const resolve = useCallback(async (signal?: AbortSignal) => {
+    lastProgressSavedAt.current = 0;
     setLoading(true);
-    setResolveError(null);
+    setError(null);
     setPlaybackError(null);
     setStreams([]);
     setSelectedIndex(0);
     try {
-      const result = await resolveStream(episode.targetUrl, {
-        mode: resolutionMode,
-        bridgeUrl: getBridgeUrl(),
-        bridgeEnabled: scraperModule?.enabled ?? false,
-      });
-      if (!result.length) {
-        setResolveError("The selected resolution mode returned no streams.");
-      } else {
-        setStreams(result);
+      await libraryStore.hydrate();
+      const details = await catalogService.getItemDetails(episodeId, { signal });
+      if (!details) throw new Error("Episode not found in the selected catalog.");
+      const result =
+        catalogService.consumePreparedPlaybackTarget(details) ??
+        await catalogService.resolvePlaybackTarget(details, { signal });
+      if (result.streams.length === 0) {
+        throw new Error("The selected resolution mode returned no streams.");
       }
-    } catch (error) {
-      setResolveError(error instanceof Error ? error.message : "Stream resolution failed.");
+      setItem(details);
+      setStreams(result.streams);
+    } catch (resolveError) {
+      if (!signal?.aborted) {
+        setError(resolveError instanceof Error ? resolveError.message : "Stream resolution failed.");
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [episode, resolutionMode, scraperModule, retry]);
+  }, [episodeId, retry]);
 
   useEffect(() => {
-    loadResolutionMode()
-      .then(setResolutionMode)
-      .catch((error: unknown) => {
-        setResolveError(error instanceof Error ? error.message : "Could not load resolution mode.");
-      });
-  }, []);
-
-  useEffect(() => {
-    void resolve();
+    const controller = new AbortController();
+    void resolve(controller.signal);
+    return () => controller.abort();
   }, [resolve]);
 
+  const selectedStream = streams[selectedIndex];
   useEffect(() => {
     if (!selectedStream) return;
     setPlaybackError(null);
@@ -83,13 +71,23 @@ export default function WatchScreen() {
   }, [player, selectedStream]);
 
   useEffect(() => {
-    const subscription = player.addListener("statusChange", (event) => {
+    const statusSubscription = player.addListener("statusChange", (event) => {
       if (event.status === "error") {
         setPlaybackError(event.error?.message ?? "The direct stream could not be played.");
       }
     });
-    return () => subscription.remove();
-  }, [player]);
+    const progressSubscription = player.addListener("timeUpdate", (event) => {
+      if (!item || event.currentTime - lastProgressSavedAt.current < 15) return;
+      lastProgressSavedAt.current = event.currentTime;
+      void libraryStore.upsertProgress(item, event.currentTime).catch((saveError: unknown) => {
+        setError(saveError instanceof Error ? saveError.message : "Could not save playback progress.");
+      });
+    });
+    return () => {
+      statusSubscription.remove();
+      progressSubscription.remove();
+    };
+  }, [item, player]);
 
   const streamLabels = useMemo(
     () =>
@@ -101,7 +99,7 @@ export default function WatchScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ScreenHeader showBack title="Watch" />
+      <ScreenHeader showBack title={item?.title ?? "Watch"} />
       <Text style={styles.notice}>
         Direct playback only. The included resolver and media URL are mock placeholders.
       </Text>
@@ -134,10 +132,10 @@ export default function WatchScreen() {
           ))}
         </View>
       ) : null}
-      {loading ? <Text style={styles.status}>Resolving through the local Bridge…</Text> : null}
-      {resolveError ? (
+      {loading ? <Text style={styles.status}>Resolving playback target…</Text> : null}
+      {error ? (
         <OledCard>
-          <Text accessibilityRole="alert" style={styles.error}>{resolveError}</Text>
+          <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => setRetry((value) => value + 1)}>
             <Text style={styles.action}>Retry resolution</Text>
           </Pressable>
