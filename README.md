@@ -1,52 +1,56 @@
-# Yaga — Android anime app
+# Yaga — local-first anime app baseline
 
-This repository is an Android application built around the anime-provider engine supplied in `AnimeDL-main.zip`.
+The primary app baseline uses Expo Router and `expo-video`, with a local-only Node.js Bridge for stream resolution. The app plays returned CDN URLs directly; the Bridge does not relay video bytes.
 
-## What is included
+**This repository's app catalog and Bridge resolver contain mock/placeholder data only.** The sample stream URL uses the reserved `.invalid` domain and will not play. No real catalog, provider scraping, network pairing, tunnels, paid proxies, firewalls, or video-byte proxying are part of this Expo baseline.
 
-- Native Android app UI (Kotlin + Jetpack Compose).
-- The supplied `anime_sources` provider modules, embedded into Android with Chaquopy.
-- Source selection, anime search, episode listing, stream resolution, playback and local downloads.
-- HLS playback using AndroidX Media3.
-- A simple HLS downloader for ordinary media playlists and AES-128 encrypted segments, plus direct media downloads.
-- GitHub Actions workflow which builds a debug APK and publishes it as a downloadable workflow artifact.
+## Run the local Bridge
 
-## Build an APK on GitHub
+In one terminal:
 
-1. Create or open your GitHub repository.
-2. Upload **the contents of this folder** to the repository root (not the enclosing `Yaga-Android` folder).
-3. Commit to the `main` branch.
-4. Open **Actions → Build Yaga APK**.
-5. Wait for the `android-apk` job to finish, then open its run and download **Yaga-debug-apk** under Artifacts.
+```bash
+cd bridge-server
+npm install
+npm run dev
+```
 
-A push to `main` also starts the workflow automatically. The workflow uses Java 17, Python 3.12, Android SDK 35, Gradle 8.9, and Chaquopy 17.2.0.
+The server binds only to `127.0.0.1`. To use another local port:
 
-## Current app flow
+```bash
+BRIDGE_PORT=3001 npm run dev
+```
 
-1. Select an anime provider.
-2. Search for an anime title.
-3. Tap a result to load its episodes.
-4. Tap an episode to resolve stream options.
-5. Tap **WATCH** to play, or **SAVE** to download into the app's private `Downloads/Yaga` directory.
+The app's default Bridge URL is `http://127.0.0.1:3000`; change it in Settings if the port differs.
 
-## Important compatibility notes
+## Run the Expo app
 
-The supplied engine was originally designed for desktop/server Python. The Android app embeds the provider modules with Chaquopy rather than attempting to run the Linux downloader executable. The app calls provider search/episode/resolve methods directly.
+In another terminal from the repository root:
 
-Some original providers use `curl_cffi` to impersonate browser TLS fingerprints. Android does not include the native `curl_cffi` transport here, so a small compatibility shim routes those calls through ordinary Requests and ignores the `impersonate` option. This means sources which strictly require browser TLS impersonation may reject requests; the other sources remain available. This is a transport limitation, not a conversion of the scraper logic.
+```bash
+npm install
+npm run start -- --localhost
+```
 
-The in-app HLS downloader supports ordinary HLS playlists and AES-128 segment encryption. DRM-protected streams, SAMPLE-AES, unusual byte-range playlists, and some fragmented-MP4 playlists are not supported. A source may also change its website and break its scraper; provider errors are shown in the app rather than hidden.
+Then open the app in a local simulator or web preview from the Expo CLI. Loopback-only Bridge binding intentionally does not make the server available to phones or other LAN devices.
 
-The debug APK is not a Play Store release. A release build needs a signing key and a separate release workflow. Do not commit signing keys or passwords to GitHub.
+The app persists the Bridge URL in device storage. Its only registered module is labeled **Mock Bridge (placeholder)**; its sample title and episode are placeholders as well.
 
 ## Project layout
 
-- `app/src/main/java/com/yaga/anime/` — Android UI, playback and app integration.
-- `app/src/main/python/anime_sources/` — supplied anime provider engine.
-- `app/src/main/python/yaga_engine.py` — JSON bridge between Kotlin and Python.
-- `app/src/main/python/curl_cffi/` — Android Requests fallback shim.
-- `.github/workflows/android.yml` — automated APK build.
+- `app/` — Expo Router home, search, title, player and settings routes.
+- `src/bridge/` — Bridge client and persisted local Bridge URL.
+- `src/modules/` — module types, registry and placeholder module registration.
+- `src/catalog/` — clearly marked demo-only catalog.
+- `bridge-server/` — loopback-only JSON resolver endpoint.
+
+## Legacy Android files
+
+The original Android/Gradle and bundled Python sources remain in the repository unchanged. They are separate from the Expo app and are not loaded by its module registry or Bridge.
+
+## Existing Android workflow
+
+The `Build Yaga APK` GitHub Actions workflow still builds the legacy Android/Gradle app and uploads its debug APK. It does not build the Expo app.
 
 ## Legal and source notices
 
-Provider websites and the included upstream components have their own terms and licenses. Respect applicable copyright, provider terms, and local law. The original AnimeDL license and notices are retained in this repository.
+The original `ANIMEDL-LICENSE`, `ANIMEDL-NOTICE.md`, and `LICENSES/` files are retained for the legacy sources. Follow applicable copyright, provider terms, and local law.

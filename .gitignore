@@ -1,5 +1,9 @@
 .gradle/
 .idea/
+node_modules/
+.expo/
+dist/
+.turbo/
 local.properties
 **/build/
 .DS_Store
