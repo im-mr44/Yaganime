@@ -3,6 +3,10 @@ import type { StreamSource } from "../modules/baseModule";
 import { resolveViaBridge } from "../bridge/client";
 import { resolveDirect, type DirectResolverOptions } from "./directResolver";
 import type { PlaybackRequest, PlaybackResolutionMode } from "../types/media";
+import {
+  cacheResolution,
+  getCachedResolution,
+} from "../state/resolverCache";
 
 export type ResolutionMode = PlaybackResolutionMode;
 
@@ -46,27 +50,40 @@ export async function resolveStream(
   const bridgeEnabled = options?.bridgeEnabled ?? true;
   const directResolverOptions = options?.directResolverOptions;
 
+  if (mode === "bridge-only" && !bridgeEnabled) {
+    throw new Error("The Bridge module is disabled in Settings.");
+  }
+
+  const cached =
+    mode === "direct-first" && !bridgeEnabled
+      ? undefined
+      : getCachedResolution(mode, targetUrl);
+  if (cached) return cached;
+
+  let streams: StreamSource[];
   if (mode === "bridge-only") {
     if (!bridgeEnabled) {
       throw new Error("The Bridge module is disabled in Settings.");
     }
-    return resolveViaBridge(bridgeUrl, targetUrl);
+    streams = await resolveViaBridge(bridgeUrl, targetUrl);
+  } else if (mode === "direct-only") {
+    streams = await resolveDirect(targetUrl, directResolverOptions);
+  } else {
+    try {
+      streams = await resolveDirect(targetUrl, directResolverOptions);
+    } catch (error) {
+      console.warn("Direct resolution failed; trying the local Bridge.", error);
+      streams = [];
+    }
+
+    if (streams.length === 0) {
+      if (!bridgeEnabled) {
+        throw new Error("Direct resolution found no streams and the Bridge module is disabled.");
+      }
+      streams = await resolveViaBridge(bridgeUrl, targetUrl);
+    }
   }
 
-  if (mode === "direct-only") {
-    return resolveDirect(targetUrl, directResolverOptions);
-  }
-
-  try {
-    const directStreams = await resolveDirect(targetUrl, directResolverOptions);
-    if (directStreams.length > 0) return directStreams;
-  } catch (error) {
-    console.warn("Direct resolution failed; trying the local Bridge.", error);
-  }
-
-  if (!bridgeEnabled) {
-    throw new Error("Direct resolution found no streams and the Bridge module is disabled.");
-  }
-
-  return resolveViaBridge(bridgeUrl, targetUrl);
+  cacheResolution(mode, targetUrl, streams);
+  return streams;
 }

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { HomeFeed } from "../src/services/catalogService";
-import { catalogService } from "../src/services/catalogService";
-import type { MediaItem } from "../src/types/media";
-import { libraryStore } from "../src/state/libraryStore";
-import { OledCard } from "../src/components/OledCard";
-import { ScreenHeader } from "../src/components/ScreenHeader";
-import { colors } from "../src/theme/tokens";
+import type { HomeFeed } from "../../src/services/catalogService";
+import { catalogService } from "../../src/services/catalogService";
+import type { MediaItem } from "../../src/types/media";
+import { libraryStore } from "../../src/state/libraryStore";
+import { OledCard } from "../../src/components/OledCard";
+import { ScreenHeader } from "../../src/components/ScreenHeader";
+import { colors } from "../../src/theme/tokens";
 
 export default function HomeScreen() {
   const [feed, setFeed] = useState<HomeFeed | null>(null);

@@ -288,6 +288,10 @@ export class CatalogService {
     };
   }
 
+  async prefetchHomeFeed(options: CatalogRequestOptions = {}): Promise<void> {
+    await this.fetchHomeFeed(options);
+  }
+
   async searchCatalog(
     query: string,
     options: CatalogRequestOptions & { scope?: SearchScope } = {}

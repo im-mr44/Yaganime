@@ -149,11 +149,21 @@ export class LibraryStore {
   private state: LibraryState = { ...initialState };
   private hydration?: Promise<void>;
   private writeQueue: Promise<void> = Promise.resolve();
+  private readonly listeners = new Set<(state: LibraryState) => void>();
 
   constructor(private readonly storage: KeyValueStorage = defaultStorage) {}
 
   getState(): LibraryState {
     return this.state;
+  }
+
+  subscribe(listener: (state: LibraryState) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener(this.state);
   }
 
   hydrate(): Promise<void> {
@@ -162,6 +172,7 @@ export class LibraryStore {
         .getItem(STORAGE_KEY)
         .then((serialized) => {
           if (serialized) this.state = normalizeState(JSON.parse(serialized) as unknown);
+          this.notify();
         })
         .catch((error: unknown) => {
           this.hydration = undefined;
@@ -179,6 +190,7 @@ export class LibraryStore {
       const { state: next, result } = mutator(this.state);
       await this.storage.setItem(STORAGE_KEY, JSON.stringify(next));
       this.state = next;
+      this.notify();
       return result;
     });
     this.writeQueue = write.then(

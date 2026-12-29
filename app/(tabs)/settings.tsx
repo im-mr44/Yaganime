@@ -6,13 +6,13 @@ import {
   loadResolutionMode,
   saveBridgeUrl,
   saveResolutionMode,
-} from "../src/bridge/settings";
-import { ModuleToggleRow } from "../src/components/ModuleToggleRow";
-import { OledCard } from "../src/components/OledCard";
-import { ScreenHeader } from "../src/components/ScreenHeader";
-import { getBridgeUrl, MOCK_MODULE_ID, moduleRegistry } from "../src/modules/init";
-import type { ResolutionMode } from "../src/resolvers/resolveStream";
-import { colors } from "../src/theme/tokens";
+} from "../../src/bridge/settings";
+import { ModuleToggleRow } from "../../src/components/ModuleToggleRow";
+import { OledCard } from "../../src/components/OledCard";
+import { ScreenHeader } from "../../src/components/ScreenHeader";
+import { getBridgeUrl, MOCK_MODULE_ID, moduleRegistry } from "../../src/modules/init";
+import type { ResolutionMode } from "../../src/resolvers/resolveStream";
+import { colors } from "../../src/theme/tokens";
 
 const resolutionOptions: {
   mode: ResolutionMode;
@@ -91,7 +91,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ScreenHeader showBack title="Settings" />
+      <ScreenHeader title="Settings" />
       <Text style={styles.section}>Local Bridge</Text>
       <OledCard>
         <Text style={styles.label}>Bridge URL</Text>

@@ -37,11 +37,12 @@ The app persists the Bridge URL in device storage. Its only registered module is
 
 ## Project layout
 
-- `app/` — Expo Router home, search, title, player and settings routes.
+- `app/` — Expo Router splash gate, Home/Favourites/Cache/Settings tabs, search, title and player routes.
 - `src/bridge/` — Bridge client and persisted local Bridge URL.
 - `src/modules/` — module types, registry and placeholder module registration.
 - `src/catalog/` — clearly marked demo-only catalog.
 - `src/services/` and `src/state/` — typed catalog adapters and persisted library state.
+- `src/state/resolverCache.ts` — bounded in-memory stream-resolution cache used by the Cache tab.
 - `src/types/media.ts` — shared catalog, module, search and playback contracts.
 - `bridge-server/` — loopback-only JSON resolver endpoint.
 

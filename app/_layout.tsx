@@ -1,36 +1,31 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Stack } from "expo-router";
-import { StatusBar, Text } from "react-native";
+import { StatusBar, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { loadBridgeUrl } from "../src/bridge/settings";
+import { SplashGate } from "../src/components/SplashGate";
 import { colors } from "../src/theme/tokens";
 
-export default function RootLayout() {
-  const [settingsError, setSettingsError] = useState<string | null>(null);
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
 
-  useEffect(() => {
-    loadBridgeUrl().catch((error: unknown) => {
-      setSettingsError(
-        error instanceof Error ? error.message : "Could not load the saved Bridge URL"
-      );
-    });
-  }, []);
+export default function RootLayout() {
+  const [booting, setBooting] = useState(true);
+  const finishBoot = useCallback(() => setBooting(false), []);
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      <Stack
-        screenOptions={{
-          animation: "fade",
-          contentStyle: { backgroundColor: colors.bg },
-          headerShown: false,
-        }}
-      />
-      {settingsError ? (
-        <Text accessibilityRole="alert" style={{ backgroundColor: colors.accent, color: colors.text, padding: 10 }}>
-          Bridge settings could not be loaded: {settingsError}
-        </Text>
-      ) : null}
+      <View style={{ backgroundColor: colors.bg, flex: 1 }}>
+        <StatusBar barStyle="light-content" />
+        <Stack
+          screenOptions={{
+            animation: "fade",
+            contentStyle: { backgroundColor: colors.bg },
+            headerShown: false,
+          }}
+        />
+        {booting ? <SplashGate onComplete={finishBoot} /> : null}
+      </View>
     </SafeAreaProvider>
   );
 }
